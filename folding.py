@@ -1,4 +1,3 @@
-"""Clean helper functions for Seq2Fold: AlphaFold DB fetching, RCSB sequence search, Biopython stats, and 3D viewing."""
 
 from __future__ import annotations
 
