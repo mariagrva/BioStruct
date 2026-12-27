@@ -1,4 +1,3 @@
-"""Seq2Fold: Clean, Beginner-Friendly Protein Sequence -> 3D Structure & Folding Confidence App."""
 
 from __future__ import annotations
 
