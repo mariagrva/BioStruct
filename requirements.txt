@@ -1,0 +1,6 @@
+biopython>=1.84
+pandas>=2.2
+streamlit>=1.60
+plotly>=5.24
+requests>=2.32
+pytest>=8.0
