@@ -1,4 +1,4 @@
-"""Simple unit tests for Seq2Fold."""
+"""Tests for Seq2Fold."""
 
 from folding import analyze_protein_sequence, clean_sequence, fetch_alphafold_pdb, parse_pdb_sequence_and_plddt, search_sequence_to_pdb
 
