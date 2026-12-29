@@ -73,6 +73,12 @@ def test_viennarna_folding_and_temperature_effect():
     # Lower storage temperature (4 C) yields a more negative (stronger) MFE than 37 C
     assert res_04["mfe_kcal"] < res_37["mfe_kcal"]
 
+    # Also verify pure-Python fallback works cleanly with zero crashes if ViennaRNA wheel is missing
+    fb = fold_rna_viennarna(bnt_seq, temperature_c=37.0, force_fallback=True)
+    assert fb["length"] == 55
+    assert len(fb["structure"]) == 55
+    assert fb["mfe_kcal"] < 0.0
+
 
 def test_merged_antibody_3d_sasa_and_lcms_mode():
     from pathlib import Path
