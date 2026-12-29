@@ -1,4 +1,4 @@
-# Seq2Fold — Unified Biologics R&D Workbench (Antibodies, Proteins & RNA)
+# BioStruct — Unified Biologics R&D Workbench (Antibodies, Proteins & RNA)
 
 An interactive Python + Biopython + ViennaRNA web app covering three core workflows in pharmaceutical biologics R&D:
 

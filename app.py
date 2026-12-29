@@ -1,4 +1,4 @@
-"""Seq2Fold: Unified Biologics R&D Workbench — Antibodies (3D + LC-MS), Proteins (AlphaFold + Formulation), and RNA (ViennaRNA)."""
+"""BioStruct: Unified Biologics R&D Workbench — Antibodies (3D + LC-MS), Proteins (AlphaFold + Formulation), and RNA (ViennaRNA)."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ SAMPLE_TRASTUZUMAB_VH = (
     "WGGDGFYAMDYWGQGTLVTVSS"
 )
 
-st.set_page_config(page_title="Seq2Fold • Biologics R&D Workbench (Antibodies, Proteins & RNA)", page_icon="🧬", layout="wide")
+st.set_page_config(page_title="BioStruct • Biologics R&D Workbench (Antibodies, Proteins & RNA)", page_icon="🧬", layout="wide")
 
 # ── Cohesive Clean Biotech Theme CSS ─────────────────────────────────────────
 st.markdown(
@@ -174,7 +174,7 @@ def render_footer(engines: str) -> None:
     st.markdown(
         f"""
         <div class="footer-bar">
-          <span><strong>Seq2Fold</strong> • Built by Maria Grigorova (MPharm) • {engines}</span>
+          <span><strong>BioStruct</strong> • Built by Maria Grigorova (MPharm) • {engines}</span>
           <span><a href="https://github.com/mariagrva" target="_blank">GitHub Portfolio →</a></span>
         </div>
         """,
@@ -184,7 +184,7 @@ def render_footer(engines: str) -> None:
 
 # ── Sidebar: Clean 3-Molecule Selector ───────────────────────────────────────
 with st.sidebar:
-    st.markdown("### 🧬 Seq2Fold")
+    st.markdown("### 🧬 BioStruct")
     st.caption("Biologics R&D Workbench — Antibodies, Proteins & RNA")
     st.divider()
 
@@ -244,7 +244,7 @@ with st.sidebar:
 st.markdown(
     """
     <div class="purpose-box">
-      I built <strong>Seq2Fold</strong> to bring my pharmacy, analytical chemistry (LC-MS/HPLC), and Python skills together in one R&amp;D workbench.
+      I built <strong>BioStruct</strong> to bring my pharmacy, analytical chemistry (LC-MS/HPLC), and Python skills together in one R&amp;D workbench.
       You can inspect <strong>therapeutic antibodies</strong> (3D CDR loops, surface exposure, and LC-MS mass shifts),
       analyze <strong>proteins</strong> (AlphaFold 3D confidence, formulation pH vs. pI, and UV280 concentration),
       or fold <strong>RNA sequences</strong> with ViennaRNA to explore stability and temperature effects.
