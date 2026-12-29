@@ -1,4 +1,4 @@
-"""Simple unit tests for Seq2Fold."""
+"""Tests for Seq2Fold."""
 
 from folding import (
     analyze_protein_sequence,
