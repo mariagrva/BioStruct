@@ -30,18 +30,12 @@ st.set_page_config(page_title="Seq2Fold • Sequence to 3D & R&D Lab Explorer", 
 st.markdown(
     """
     <style>
-      .block-container { padding-top: 1.6rem; padding-bottom: 2.5rem; max-width: 1220px; }
-      .suite-pill {
-        display: inline-block; background: #CCFBF1; color: #0F766E;
-        font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
-        padding: 4px 10px; border-radius: 999px; margin-bottom: 8px;
-      }
+      .block-container { padding-top: 2.2rem; padding-bottom: 2.5rem; max-width: 1220px; }
       .purpose-box {
-        background: #F0FDFA; border-left: 4px solid #0D9488;
+        background: #F8FAFC; border: 1px solid #E2E8F0; border-left: 4px solid #0D9488;
         padding: 14px 18px; border-radius: 0 10px 10px 0;
-        margin: 10px 0 18px 0; color: #134E4A; font-size: 14.5px; line-height: 1.5;
+        margin: 0 0 18px 0; color: #334155; font-size: 14.5px; line-height: 1.6;
       }
-      .purpose-box strong { color: #0F172A; }
       .lab-card {
         background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px;
         padding: 14px 16px; margin-bottom: 12px; font-size: 14px; color: #334155; line-height: 1.5;
@@ -112,32 +106,17 @@ with st.sidebar:
     st.caption("Part of the **Biologics R&D Python Portfolio** by Maria Grigorova (MPharm).")
 
 
-# ── Hero & Industry Purpose Banner ───────────────────────────────────────────
-st.markdown('<span class="suite-pill">PROTEIN STRUCTURE, FORMULATION &amp; ANALYTICAL R&amp;D • APP 2 OF 3</span>', unsafe_allow_html=True)
+# ── Personal Intro Note ──────────────────────────────────────────────────────
 st.markdown(
     """
     <div class="purpose-box">
-      <strong>Why a pharmacist in Pharma R&amp;D uses this:</strong> Before expressing, purifying, or formulating a protein biologic,
-      teams inspect its <strong>3D fold &amp; AlphaFold confidence (pLDDT)</strong> to separate rigid domains from flexible degradation-prone loops—and
-      calculate <strong>formulation buffer pH vs. pI</strong>, <strong>ion-exchange (IEX) chromatography charge</strong>, and
-      <strong>UV280 extinction coefficients</strong> used daily on NanoDrop and HPLC-UV instruments.
+      I built <strong>Seq2Fold</strong> to explore how protein sequences fold in 3D and connect that to everyday lab checks.
+      It lets you inspect rigid vs. flexible regions (AlphaFold pLDDT), check buffer pH against the protein's pI,
+      and calculate UV280 concentration straight from a sequence or PDB file.
     </div>
     """,
     unsafe_allow_html=True,
 )
-
-# 1-Click Quick Target Buttons in Mode 1
-if mode.startswith("1."):
-    b1, b2, b3, _ = st.columns([1.3, 1.3, 1.3, 1.8])
-    if b1.button("Try: GLP-1R (Ozempic Target)", width="stretch"):
-        st.session_state.selected_target = "GLP-1 Receptor (P43220)"
-        st.rerun()
-    if b2.button("Try: PD-1 (Keytruda Target)", width="stretch"):
-        st.session_state.selected_target = "PD-1 Checkpoint (Q15116)"
-        st.rerun()
-    if b3.button("Try: Human Insulin", width="stretch"):
-        st.session_state.selected_target = "Human Insulin (P01308)"
-        st.rerun()
 
 
 # ── Load Structure & Sequence Based on Mode ──────────────────────────────────
