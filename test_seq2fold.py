@@ -73,3 +73,30 @@ def test_viennarna_folding_and_temperature_effect():
     # Lower storage temperature (4 C) yields a more negative (stronger) MFE than 37 C
     assert res_04["mfe_kcal"] < res_37["mfe_kcal"]
 
+
+def test_merged_antibody_3d_sasa_and_lcms_mode():
+    from pathlib import Path
+    from mabsight.catalog import CLINICAL_ANTIBODIES
+    from mabsight.pdb_loader import fetch_pdb_text
+    from mabsight.pipeline import run_antibody_analysis
+    from mabsight.viewer_3d import build_3dmol_html
+
+    spec = CLINICAL_ANTIBODIES["Trastuzumab (Herceptin)"]
+    pdb_text = fetch_pdb_text(spec.pdb_id, cache_dir=Path("data/pdbs"))
+    res = run_antibody_analysis(
+        name=spec.key,
+        pdb_id=spec.pdb_id,
+        pdb_text=pdb_text,
+        heavy_chain=spec.heavy_chain,
+        light_chain=spec.light_chain,
+        spec=spec,
+    )
+    by_label = {h.site_label: h for h in res.liabilities}
+    assert "H:N55 (NG)" in by_label
+    assert "H:D102 (DG)" in by_label
+    assert res.filtering_stats["buried_deprioritized_by_3d"] >= 5
+
+    html_3d = build_3dmol_html(res.fab_only_pdb_text, res.antibody, res.liabilities)
+    assert "btn-zoom-in" in html_3d and "btn-spin" in html_3d
+
+

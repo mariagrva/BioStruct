@@ -1,11 +1,10 @@
-# Seq2Fold — Protein Sequence to 3D Structure Explorer
+# Seq2Fold — Unified Biologics R&D Workbench (Antibodies, Proteins & RNA)
 
-A clean, lightweight Python + Biopython web app (~2 files!) for exploring **3D protein folding** and basic pharmaceutical sequence properties.
+An interactive Python + Biopython + ViennaRNA web app covering three core workflows in pharmaceutical biologics R&D:
 
-## What It Does
-1. **AlphaFold DB Drug Targets:** Fetches real AlphaFold predicted 3D structures for famous human drug targets (Insulin, GLP-1 Receptor, PD-1, TNF-α, Lysozyme, or any UniProt ID) and colors them by official **pLDDT folding confidence**.
-2. **Sequence → 3D Structure Search:** Paste any amino acid sequence (e.g., an antibody VH domain or peptide) to find its closest experimental 3D structure via RCSB PDB and compute basic Biopython stats (molecular weight, pI, charge, hydrophobicity, and stability motifs).
-3. **Custom Folded `.pdb` Viewer:** Upload `.pdb` structures folded on free servers (Biohub ESMFold2, AlphaFold Server, ColabFold) to inspect pLDDT confidence along the sequence.
+1. **🧬 Antibodies (3D CDRs, Surface Exposure & LC-MS Peptide Mapping):** Analyzes 5 approved clinical mAbs from RCSB PDB (Trastuzumab, Pembrolizumab, Adalimumab, Bevacizumab, Rituximab) plus any custom PDB, filters buried sequence motifs via Shrake-Rupley 3D SASA, and calculates Trypsin/Lys-C/Chymotrypsin LC-MS mass shifts (`+0.984 Da` deamidation vs. `0.000 Da` isobaric Asp isomerization).
+2. **🧪 Proteins (AlphaFold 3D Folding, Formulation pH & UV280 Lab Tools):** Fetches AlphaFold predicted 3D structures for human pharma targets (GLP-1R, PD-1, Insulin, TNF-α, Lysozyme, or any UniProt ID), searches RCSB by amino acid sequence, plots net charge across pH 3–11 for formulation/IEX chromatography, and includes a Beer–Lambert UV280 NanoDrop calculator.
+3. **🔬 RNA (ViennaRNA Secondary Structure & Stability):** Folds therapeutic RNA/DNA sequences using the official **ViennaRNA** library (University of Vienna) with interactive 2D stem-loop plots, a `4–65 °C` temperature slider, base-pairing probability curves, and a UV260 calculator.
 
 ## Quick Start
 ```bash
