@@ -56,3 +56,20 @@ def test_live_rcsb_sequence_search():
     assert len(pdb_id) == 4
     assert score >= 0.9
     assert "ATOM" in pdb_text
+
+
+def test_viennarna_folding_and_temperature_effect():
+    from rna_folding import RNA_EXAMPLES, clean_rna_sequence, fold_rna_viennarna
+
+    assert clean_rna_sequence(">test\nATG ctu") == "AUGCUU"
+    bnt_seq = RNA_EXAMPLES["mRNA Vaccine 5'-UTR (BNT162b2 / α-Globin Leader, 55 nt)"]["seq"]
+    res_37 = fold_rna_viennarna(bnt_seq, temperature_c=37.0)
+    res_04 = fold_rna_viennarna(bnt_seq, temperature_c=4.0)
+
+    assert res_37["length"] == 55
+    assert len(res_37["structure"]) == 55
+    assert len(res_37["xs"]) == 55 and len(res_37["ys"]) == 55
+    assert res_37["mfe_kcal"] < 0.0
+    # Lower storage temperature (4 C) yields a more negative (stronger) MFE than 37 C
+    assert res_04["mfe_kcal"] < res_37["mfe_kcal"]
+

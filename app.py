@@ -1,4 +1,4 @@
-"""Seq2Fold: Clean Biotech Edition — Protein Sequence to 3D Structure & R&D Lab Characterization."""
+"""Seq2Fold: Protein 3D Structure & ViennaRNA Secondary-Structure Explorer for Pharma R&D."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from folding import (
     search_sequence_to_pdb,
     summarize_plddt_domains,
 )
+from rna_folding import RNA_EXAMPLES, fold_rna_viennarna
 
 SAMPLE_TRASTUZUMAB_VH = (
     "EVQLVESGGGLVQPGGSLRLSCAASGFNIKDTYIHWVRQAPGKGLEWVA"
@@ -24,7 +25,7 @@ SAMPLE_TRASTUZUMAB_VH = (
     "WGGDGFYAMDYWGQGTLVTVSS"
 )
 
-st.set_page_config(page_title="Seq2Fold • Sequence to 3D & R&D Lab Explorer", page_icon="🧪", layout="wide")
+st.set_page_config(page_title="Seq2Fold • Protein 3D & ViennaRNA Folding Explorer", page_icon="🧪", layout="wide")
 
 # ── Cohesive Biotech Portfolio Theme CSS ─────────────────────────────────────
 st.markdown(
@@ -71,6 +72,94 @@ def cached_seq_search(seq: str):
     return search_sequence_to_pdb(seq)
 
 
+@st.cache_data(show_spinner="Folding RNA with ViennaRNA...")
+def cached_rna_fold(seq: str, temp_c: float):
+    return fold_rna_viennarna(seq, temperature_c=temp_c)
+
+
+def build_rna_2d_figure(res: dict) -> go.Figure:
+    """Plot an interactive 2D RNA stem-loop structure using ViennaRNA's exact XY layout."""
+    xs = res["xs"]
+    ys = res["ys"]
+    seq = res["sequence"]
+    struct = res["structure"]
+    probs = res["paired_prob"]
+    pairs = res["pairs"]
+
+    fig = go.Figure()
+
+    # 1. Sugar-phosphate backbone path
+    fig.add_trace(
+        go.Scatter(
+            x=xs,
+            y=ys,
+            mode="lines",
+            line=dict(color="#94A3B8", width=2.2),
+            hoverinfo="skip",
+            showlegend=False,
+        )
+    )
+
+    # 2. Hydrogen-bond base pairs (G-C, A-U, G-U)
+    bp_x, bp_y = [], []
+    for i, j in pairs:
+        bp_x.extend([xs[i], xs[j], None])
+        bp_y.extend([ys[i], ys[j], None])
+    if bp_x:
+        fig.add_trace(
+            go.Scatter(
+                x=bp_x,
+                y=bp_y,
+                mode="lines",
+                line=dict(color="#0D9488", width=1.6, dash="dot"),
+                hoverinfo="skip",
+                name="Base Pair (H-bond)",
+            )
+        )
+
+    # 3. Nucleotide circles colored by paired stem vs unpaired loop
+    colors = ["#0D9488" if ch in "()" else "#F97316" for ch in struct]
+    labels = [f"{seq[i]}" for i in range(len(seq))]
+    hover = [
+        f"Pos {i + 1}: <b>{seq[i]}</b><br>"
+        f"State: {'Paired Stem' if struct[i] in '()' else 'Unpaired Loop'}<br>"
+        f"Pairing Probability: {probs[i]:.1f}%"
+        for i in range(len(seq))
+    ]
+    fig.add_trace(
+        go.Scatter(
+            x=xs,
+            y=ys,
+            mode="markers+text" if len(seq) <= 90 else "markers",
+            text=labels,
+            textfont=dict(color="#FFFFFF", size=9 if len(seq) <= 65 else 7),
+            marker=dict(
+                size=18 if len(seq) <= 65 else (13 if len(seq) <= 120 else 9),
+                color=colors,
+                line=dict(width=1, color="#FFFFFF"),
+            ),
+            hovertext=hover,
+            hovertemplate="%{hovertext}<extra></extra>",
+            showlegend=False,
+        )
+    )
+
+    # Mark 5' and 3' ends clearly
+    fig.add_annotation(x=xs[0], y=ys[0], text="5'", showarrow=True, arrowhead=2, ay=-22, font=dict(size=12, color="#0F172A"))
+    fig.add_annotation(x=xs[-1], y=ys[-1], text="3'", showarrow=True, arrowhead=2, ay=22, font=dict(size=12, color="#0F172A"))
+
+    fig.update_layout(
+        template="plotly_white",
+        title=f"2D RNA Secondary Structure at {res['temperature_c']:.0f} °C (Teal = Paired Stem • Orange = Unpaired Loop)",
+        xaxis=dict(visible=False, scaleanchor="y", scaleratio=1),
+        yaxis=dict(visible=False),
+        height=470,
+        margin=dict(l=15, r=15, t=45, b=15),
+        showlegend=False,
+    )
+    return fig
+
+
 if "selected_target" not in st.session_state:
     st.session_state.selected_target = "GLP-1 Receptor (P43220)"
 
@@ -78,17 +167,19 @@ if "selected_target" not in st.session_state:
 # ── Sidebar ──────────────────────────────────────────────────────────────────
 with st.sidebar:
     st.markdown("### 🧪 Seq2Fold")
-    st.caption("Protein 3D Folding, Formulation Buffer & UV280 Lab Calculator")
+    st.caption("Protein 3D Folding, Formulation Checks & ViennaRNA Explorer")
     st.divider()
 
     mode = st.radio(
-        "Structure Source",
+        "What would you like to analyze?",
         [
-            "1. AlphaFold Drug Targets (Free API)",
-            "2. Paste Any Sequence (Find Closest 3D)",
-            "3. Upload Your Own Folded .pdb File",
+            "1. Protein: AlphaFold Drug Targets",
+            "2. Protein: Paste Any Sequence (Find 3D)",
+            "3. Protein: Upload Folded .pdb File",
+            "4. RNA: Fold Any Sequence (ViennaRNA)",
         ],
     )
+
     custom_uid = ""
     if mode.startswith("1."):
         keys = list(PHARMA_TARGETS.keys())
@@ -99,9 +190,8 @@ with st.sidebar:
 
     st.divider()
     st.caption(
-        "Fold a brand-new mutated sequence free on "
-        "[Biohub ESMFold2](https://biohub.ai/tools/fold) or [AlphaFold Server](https://alphafoldserver.com), "
-        "then upload the `.pdb` in Mode 3."
+        "Fold a custom mutated protein free on "
+        "[Biohub ESMFold2](https://biohub.ai/tools/fold) or [AlphaFold Server](https://alphafoldserver.com) and upload the `.pdb` in Mode 3."
     )
     st.caption("Part of the **Biologics R&D Python Portfolio** by Maria Grigorova (MPharm).")
 
@@ -110,16 +200,120 @@ with st.sidebar:
 st.markdown(
     """
     <div class="purpose-box">
-      I built <strong>Seq2Fold</strong> to explore how protein sequences fold in 3D and connect that to everyday lab checks.
-      It lets you inspect rigid vs. flexible regions (AlphaFold pLDDT), check buffer pH against the protein's pI,
-      and calculate UV280 concentration straight from a sequence or PDB file.
+      I built <strong>Seq2Fold</strong> to explore how <strong>protein and RNA sequences</strong> fold and connect structure to everyday lab checks.
+      For proteins, it lets you inspect 3D models (AlphaFold pLDDT), check buffer pH against the pI, and calculate UV280 concentration;
+      for RNA, it folds sequences with <strong>ViennaRNA</strong> to evaluate secondary-structure stability, temperature effects, and hydrolytic exposure.
     </div>
     """,
     unsafe_allow_html=True,
 )
 
 
-# ── Load Structure & Sequence Based on Mode ──────────────────────────────────
+# ═════════════════════════════════════════════════════════════════════════════
+# MODE 4: RNA FOLDING & STABILITY (VIENNARNA)
+# ═════════════════════════════════════════════════════════════════════════════
+if mode.startswith("4."):
+    st.title("RNA Secondary Structure & Stability (ViennaRNA)")
+    st.caption("Powered by the official **ViennaRNA** thermodynamic library (University of Vienna) — paste any RNA or DNA sequence (`T` auto-converts to `U`).")
+
+    ex_col, temp_col = st.columns([2.0, 1.0])
+    rna_example = ex_col.selectbox(
+        "Load a Pharma RNA Example (or choose Custom Sequence):",
+        list(RNA_EXAMPLES.keys()) + ["Custom RNA / DNA Sequence"],
+        index=0,
+    )
+    temp_c = temp_col.slider("Folding Temperature (°C)", min_value=4, max_value=65, value=37, step=1, help="Compare 4 °C fridge storage vs. 25 °C room temp vs. 37 °C body temp!")
+
+    default_rna = RNA_EXAMPLES[rna_example]["seq"] if rna_example in RNA_EXAMPLES else ""
+    if rna_example in RNA_EXAMPLES:
+        st.info(RNA_EXAMPLES[rna_example]["note"])
+
+    raw_rna = st.text_area("RNA / DNA Sequence (A, U/T, G, C — up to 600 nt):", value=default_rna, height=95)
+    if not raw_rna.strip():
+        st.info("Paste an RNA or DNA sequence above to fold it with ViennaRNA.")
+        st.stop()
+
+    try:
+        rna_res = cached_rna_fold(raw_rna, float(temp_c))
+    except Exception as exc:
+        st.error(str(exc))
+        st.stop()
+
+    # 4 Crisp RNA Metrics
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Minimum Free Energy (ΔG)", f"{rna_res['mfe_kcal']:.2f} kcal/mol", delta=f"at {temp_c} °C", delta_color="off")
+    m2.metric("Paired vs. Unpaired", f"{rna_res['paired_pct']:.0f}% paired", delta=f"{rna_res['unpaired_pct']:.0f}% single-stranded", delta_color="off")
+    m3.metric("GC Content", f"{rna_res['gc_pct']:.1f}%", delta=f"{rna_res['length']} nt", delta_color="off")
+    m4.metric("Approx. Molecular Weight", f"{rna_res['mw_kda']} kDa", delta=f"{rna_res['unpaired_u_count']} unpaired U", delta_color="off")
+
+    st.divider()
+    r_left, r_right = st.columns([1.45, 1.0], gap="large")
+
+    with r_left:
+        st.markdown('<div class="section-tag">Step 1 • ViennaRNA 2D Fold</div>', unsafe_allow_html=True)
+        st.plotly_chart(build_rna_2d_figure(rna_res), width="stretch")
+
+    with r_right:
+        st.markdown('<div class="section-tag">Step 2 • Pharma Stability &amp; UV260 Lab Check</div>', unsafe_allow_html=True)
+        st.subheader("Formulation & Translation Stability")
+        st.markdown(f'<div class="lab-card">{rna_res["stability_note"]}</div>', unsafe_allow_html=True)
+
+        st.subheader("UV260 RNA Concentration Calculator")
+        st.caption("Standard ssRNA NanoDrop factor: **1.0 A260 ≈ 40 µg/mL** (1 cm pathlength).")
+        a260_val = st.number_input("Measured Absorbance at 260 nm (A260):", min_value=0.0, max_value=50.0, value=1.00, step=0.10)
+        rna_ug_ml = a260_val * 40.0
+        rna_um = (rna_ug_ml / rna_res["mw_kda"]) if rna_res["mw_kda"] > 0 else 0.0
+        u1, u2 = st.columns(2)
+        u1.metric("Concentration", f"{rna_ug_ml:.1f} µg/mL")
+        u2.metric("Molarity", f"{rna_um:.2f} µM")
+
+        with st.expander("View Dot-Bracket Structure & Clean RNA Sequence"):
+            st.code(f"{rna_res['sequence']}\n{rna_res['structure']}", language=None)
+
+    # Per-Nucleotide Pairing Probability Curve
+    st.divider()
+    st.markdown('<div class="section-tag">Step 3 • Hydrolytic Exposure Profile</div>', unsafe_allow_html=True)
+    st.subheader("Base-Pairing Probability Along the RNA Sequence")
+    st.caption("High probability (>70%) = stably paired stem. Low probability (<30%) = single-stranded loop (more accessible to ribosomes, but more exposed to in-line hydrolysis).")
+
+    fig_p = go.Figure(
+        go.Scatter(
+            x=list(range(1, rna_res["length"] + 1)),
+            y=rna_res["paired_prob"],
+            mode="lines",
+            line=dict(color="#0D9488", width=2.2),
+            fill="tozeroy",
+            fillcolor="rgba(13, 148, 136, 0.12)",
+            text=[f"Pos {i + 1}: {b}" for i, b in enumerate(rna_res["sequence"])],
+            hovertemplate="%{text}<br>Paired Probability: %{y:.1f}%<extra></extra>",
+        )
+    )
+    fig_p.add_hline(y=50, line_dash="dash", line_color="#94A3B8")
+    fig_p.update_layout(
+        template="plotly_white",
+        xaxis_title="Nucleotide Position (5' → 3')",
+        yaxis_title="Pairing Probability (%)",
+        yaxis=dict(range=[0, 105]),
+        height=280,
+        margin=dict(l=40, r=20, t=20, b=40),
+    )
+    st.plotly_chart(fig_p, width="stretch")
+
+    st.markdown(
+        """
+        <div class="footer-bar">
+          <span><strong>Seq2Fold</strong> • Built by Maria Grigorova (MPharm) • RNA thermodynamics powered by ViennaRNA (University of Vienna).</span>
+          <span><a href="https://github.com/mariagrva" target="_blank">GitHub Portfolio →</a></span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    st.stop()
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# MODES 1–3: PROTEIN 3D FOLDING & R&D LAB CHARACTERIZATION
+# ═════════════════════════════════════════════════════════════════════════════
 pdb_text: str | None = None
 sequence: str = ""
 plddts: list[float] = []
@@ -289,7 +483,7 @@ with f_right:
         st.warning("This sequence contains no Trp, Tyr, or Cystine residues (ε₂₈₀ = 0), so UV280 quantification cannot be used — try BCA/Bradford or A205.")
 
 
-# ── Section 3: AlphaFold Confidence Profile (when pLDDT is available) ────────
+# ── Section 3: AlphaFold Confidence Profile ──────────────────────────────────
 if is_alphafold_plddt and plddts:
     st.divider()
     st.markdown('<div class="section-tag">Step 4 • Per-Residue Folding Reliability</div>', unsafe_allow_html=True)
@@ -323,7 +517,7 @@ if is_alphafold_plddt and plddts:
 st.markdown(
     """
     <div class="footer-bar">
-      <span><strong>Seq2Fold</strong> • Built by Maria Grigorova (MPharm) • Powered by AlphaFold DB, RCSB PDB &amp; Biopython.</span>
+      <span><strong>Seq2Fold</strong> • Built by Maria Grigorova (MPharm) • Powered by AlphaFold DB, RCSB PDB, Biopython &amp; ViennaRNA.</span>
       <span><a href="https://github.com/mariagrva" target="_blank">GitHub Portfolio →</a></span>
     </div>
     """,

@@ -3,4 +3,5 @@ pandas>=2.2
 streamlit>=1.60
 plotly>=5.24
 requests>=2.32
+ViennaRNA>=2.6
 pytest>=8.0
