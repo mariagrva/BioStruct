@@ -1,4 +1,4 @@
-"""Seq2Fold: Clean Biotech Edition — Protein Sequence to 3D Structure & Folding Confidence Explorer."""
+"""Seq2Fold: Clean Biotech Edition — Protein Sequence to 3D Structure & R&D Lab Characterization."""
 
 from __future__ import annotations
 
@@ -11,9 +11,11 @@ from folding import (
     analyze_protein_sequence,
     build_plddt_3d_html,
     clean_sequence,
+    compute_charge_curve,
     fetch_alphafold_pdb,
     parse_pdb_sequence_and_plddt,
     search_sequence_to_pdb,
+    summarize_plddt_domains,
 )
 
 SAMPLE_TRASTUZUMAB_VH = (
@@ -22,7 +24,7 @@ SAMPLE_TRASTUZUMAB_VH = (
     "WGGDGFYAMDYWGQGTLVTVSS"
 )
 
-st.set_page_config(page_title="Seq2Fold • Sequence to 3D Structure Explorer", page_icon="🧪", layout="wide")
+st.set_page_config(page_title="Seq2Fold • Sequence to 3D & R&D Lab Explorer", page_icon="🧪", layout="wide")
 
 # ── Cohesive Biotech Portfolio Theme CSS ─────────────────────────────────────
 st.markdown(
@@ -40,12 +42,16 @@ st.markdown(
         margin: 10px 0 18px 0; color: #134E4A; font-size: 14.5px; line-height: 1.5;
       }
       .purpose-box strong { color: #0F172A; }
+      .lab-card {
+        background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px;
+        padding: 14px 16px; margin-bottom: 12px; font-size: 14px; color: #334155; line-height: 1.5;
+      }
       [data-testid="stMetric"] {
         background: #F8FAFC; border: 1px solid #E2E8F0;
         padding: 14px 16px; border-radius: 12px;
       }
       [data-testid="stMetricLabel"] { font-size: 13px; color: #475569; }
-      [data-testid="stMetricValue"] { font-size: 26px; color: #0F172A; }
+      [data-testid="stMetricValue"] { font-size: 25px; color: #0F172A; }
       .section-tag {
         font-size: 12px; font-weight: 700; text-transform: uppercase;
         letter-spacing: 0.06em; color: #0D9488; margin-bottom: 2px;
@@ -78,7 +84,7 @@ if "selected_target" not in st.session_state:
 # ── Sidebar ──────────────────────────────────────────────────────────────────
 with st.sidebar:
     st.markdown("### 🧪 Seq2Fold")
-    st.caption("Protein Sequence → 3D Structure & Folding Confidence")
+    st.caption("Protein 3D Folding, Formulation Buffer & UV280 Lab Calculator")
     st.divider()
 
     mode = st.radio(
@@ -107,13 +113,14 @@ with st.sidebar:
 
 
 # ── Hero & Industry Purpose Banner ───────────────────────────────────────────
-st.markdown('<span class="suite-pill">PROTEIN STRUCTURE &amp; DISCOVERY R&amp;D • APP 2 OF 3</span>', unsafe_allow_html=True)
+st.markdown('<span class="suite-pill">PROTEIN STRUCTURE, FORMULATION &amp; ANALYTICAL R&amp;D • APP 2 OF 3</span>', unsafe_allow_html=True)
 st.markdown(
     """
     <div class="purpose-box">
-      <strong>Why this matters in Pharma R&amp;D:</strong> Before expressing, purifying, or targeting a protein in the wet lab,
-      discovery and formulation teams inspect its <strong>3D fold and AI confidence (pLDDT)</strong> to separate rigid druggable domains
-      from flexible loops—and check key biophysical properties (molecular weight, pI, charge, and degradation motifs).
+      <strong>Why a pharmacist in Pharma R&amp;D uses this:</strong> Before expressing, purifying, or formulating a protein biologic,
+      teams inspect its <strong>3D fold &amp; AlphaFold confidence (pLDDT)</strong> to separate rigid domains from flexible degradation-prone loops—and
+      calculate <strong>formulation buffer pH vs. pI</strong>, <strong>ion-exchange (IEX) chromatography charge</strong>, and
+      <strong>UV280 extinction coefficients</strong> used daily on NanoDrop and HPLC-UV instruments.
     </div>
     """,
     unsafe_allow_html=True,
@@ -176,7 +183,7 @@ else:
     uploaded = st.file_uploader("Drop a `.pdb` file here:", type=["pdb", "ent"])
     color_mode = st.checkbox("Color by AlphaFold/ESMFold pLDDT confidence (B-factor)", value=True)
     if uploaded is None:
-        st.info("Upload a `.pdb` file to inspect its 3D fold, confidence scores, and Biopython properties.")
+        st.info("Upload a `.pdb` file to inspect its 3D fold, confidence scores, and R&D lab parameters.")
         st.stop()
     pdb_text = uploaded.getvalue().decode("utf-8", errors="replace")
     sequence, plddts = parse_pdb_sequence_and_plddt(pdb_text)
@@ -193,46 +200,125 @@ else:
 st.caption(subtitle)
 
 stats = analyze_protein_sequence(sequence)
-avg_plddt = round(sum(plddts) / len(plddts), 1) if plddts else 0.0
+plddt_summary = summarize_plddt_domains(plddts)
 
 k1, k2, k3, k4 = st.columns(4)
-k1.metric("Sequence Length", f"{stats['length']} aa")
-k2.metric("Molecular Weight", f"{stats['mw_kda']} kDa")
-k3.metric("Theoretical pI", f"{stats['pi']:.2f}")
-if is_alphafold_plddt and avg_plddt > 0:
-    k4.metric("Mean Confidence (pLDDT)", f"{avg_plddt} / 100")
+k1.metric("Molecular Weight", f"{stats['mw_kda']} kDa", delta=f"{stats['length']} aa", delta_color="off")
+k2.metric("Theoretical pI", f"{stats['pi']:.2f}", delta=f"q(pH 5.5) = {stats['charge_ph55']:+.1f}", delta_color="off")
+k3.metric("UV280 (1 mg/mL)", f"{stats['abs_1mg_oxidized']:.2f} AU", delta=f"ε = {stats['eps_oxidized']:,} M⁻¹cm⁻¹", delta_color="off")
+if is_alphafold_plddt and plddt_summary["mean"] > 0:
+    k4.metric("Folded Confidence (pLDDT)", f"{plddt_summary['mean']} / 100", delta=f"{plddt_summary['confident_pct']}% rigid (≥70)", delta_color="off")
 else:
-    k4.metric("Net Charge (pH 7.4)", f"{stats['charge_ph74']:+.1f}")
+    k4.metric("Cysteines / GRAVY", f"{stats['cys_count']} Cys", delta=f"GRAVY {stats['gravy']:+.2f}", delta_color="off")
 
+
+# ── Section 1: Interactive 3D Viewer (with Zoom/Rotate Buttons) + Motifs ─────
 st.divider()
 left, right = st.columns([1.45, 1.0], gap="large")
 
 with left:
-    st.markdown('<div class="section-tag">Step 1 • 3D Fold Visualization</div>', unsafe_allow_html=True)
-    st.subheader("Interactive 3D Folded Structure")
+    st.markdown('<div class="section-tag">Step 1 • Interactive 3D Model</div>', unsafe_allow_html=True)
+    st.subheader("3D Folded Structure")
+    st.caption("Use the **＋ / － / ↻ 45° / ⟳ Spin / Reset** buttons in the bottom-right corner (or drag with your mouse).")
     if pdb_text:
-        st.iframe(build_plddt_3d_html(pdb_text, color_by_plddt=is_alphafold_plddt, height_px=460), width="stretch", height=470)
+        st.iframe(build_plddt_3d_html(pdb_text, color_by_plddt=is_alphafold_plddt, height_px=470), width="stretch", height=480)
         st.download_button("⬇️ Download .pdb File", data=pdb_text.encode("utf-8"), file_name="structure.pdb", mime="chemical/x-pdb")
 
 with right:
-    st.markdown('<div class="section-tag">Step 2 • Biopython Sequence Check</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-tag">Step 2 • Stability &amp; Structural Snapshot</div>', unsafe_allow_html=True)
     st.subheader("Chemical Stability Motifs")
-    motif_df = pd.DataFrame([{"Stability Motif": k, "Count": v} for k, v in stats["motifs"].items()])
+    motif_df = pd.DataFrame([{"Degradation / PTM Motif": k, "Count": v} for k, v in stats["motifs"].items()])
     st.dataframe(motif_df, width="stretch", hide_index=True)
 
-    st.subheader("Charge & Solubility Snapshot")
-    st.write(f"- **Net Charge at pH 7.4:** `{stats['charge_ph74']:+.2f}`")
-    st.write(f"- **GRAVY Hydrophobicity:** `{stats['gravy']:+.3f}` *(negative = more hydrophilic/soluble)*")
+    st.subheader("Structural Composition")
+    st.markdown(
+        f"""
+        <div class="lab-card">
+          <strong>Secondary Structure Tendency:</strong> α-Helix <code>{stats['helix_pct']}%</code> · β-Sheet <code>{stats['sheet_pct']}%</code> · Turn <code>{stats['turn_pct']}%</code><br/>
+          <strong>Cysteines (Disulfide Potential):</strong> <code>{stats['cys_count']}</code> residues<br/>
+          <strong>GRAVY Hydrophobicity:</strong> <code>{stats['gravy']:+.3f}</code> <em>(negative = more hydrophilic/soluble)</em>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     with st.expander("View Clean Amino Acid Sequence"):
         st.code(sequence, language=None)
 
-# AlphaFold Confidence Plot
+
+# ── Section 2: Formulation Buffer pH Curve & UV280 Lab Calculator ────────────
+st.divider()
+st.markdown('<div class="section-tag">Step 3 • Practical Pharma R&amp;D Lab Tools</div>', unsafe_allow_html=True)
+st.subheader("Formulation Buffer pH, Ion-Exchange Chromatography & UV280 Assay")
+
+f_left, f_right = st.columns([1.35, 1.0], gap="large")
+
+with f_left:
+    phs, charges = compute_charge_curve(sequence)
+    fig_q = go.Figure(
+        go.Scatter(
+            x=phs,
+            y=charges,
+            mode="lines+markers",
+            line=dict(color="#0D9488", width=2.5),
+            marker=dict(size=6, color="#0D9488"),
+            hovertemplate="pH %{x:.1f}<br>Net Charge: %{y:+.2f}<extra></extra>",
+        )
+    )
+    fig_q.add_vrect(
+        x0=5.5, x1=6.5, fillcolor="#16A34A", opacity=0.12, line_width=0,
+        annotation_text="Typical Buffer (pH 5.5–6.5)", annotation_position="top left",
+    )
+    fig_q.add_hline(y=0, line_dash="dash", line_color="#64748B", opacity=0.7)
+    fig_q.add_vline(x=float(stats["pi"]), line_dash="dot", line_color="#E11D48", annotation_text=f"pI = {stats['pi']:.2f}")
+    fig_q.update_layout(
+        template="plotly_white",
+        title="Net Protein Charge Across pH (Formulation & IEX Guide)",
+        xaxis_title="Buffer pH",
+        yaxis_title="Net Charge (e)",
+        height=330,
+        margin=dict(l=40, r=20, t=42, b=35),
+    )
+    st.plotly_chart(fig_q, width="stretch")
+
+    if stats["formulation_status"] == "caution":
+        st.warning(f"**Formulation Note:** {stats['formulation_note']}")
+    else:
+        st.success(f"**Formulation Note:** {stats['formulation_note']}")
+    st.info(f"**Purification (Chromatography):** {stats['iex_note']}")
+
+with f_right:
+    st.markdown("#### UV280 Concentration Calculator (NanoDrop / HPLC-UV)")
+    st.caption(
+        "Uses the Beer–Lambert law (`A280 = ε · c · l`) and Biopython's theoretical extinction coefficient "
+        "to convert a lab UV280 absorbance reading directly into concentration."
+    )
+    a280_val = st.number_input("Measured Absorbance at 280 nm (A280, 1 cm path):", min_value=0.0, max_value=50.0, value=1.00, step=0.10)
+    cys_state = st.radio("Cysteine State", ["Oxidized (Disulfide bonds)", "Reduced (Free Cys)"], horizontal=True)
+
+    eps_used = int(stats["eps_oxidized"]) if cys_state.startswith("Oxidized") else int(stats["eps_reduced"])
+    mw_da = float(stats["mw_da"])
+    if eps_used > 0 and mw_da > 0:
+        conc_molar = a280_val / eps_used
+        conc_um = conc_molar * 1e6
+        conc_mg_ml = conc_molar * mw_da
+        u1, u2 = st.columns(2)
+        u1.metric("Concentration (mg/mL)", f"{conc_mg_ml:.3f} mg/mL")
+        u2.metric("Molarity (µM)", f"{conc_um:.1f} µM")
+        st.caption(f"Calculated with ε₂₈₀ = `{eps_used:,} M⁻¹cm⁻¹` and MW = `{mw_da:,.1f} Da`.")
+    else:
+        st.warning("This sequence contains no Trp, Tyr, or Cystine residues (ε₂₈₀ = 0), so UV280 quantification cannot be used — try BCA/Bradford or A205.")
+
+
+# ── Section 3: AlphaFold Confidence Profile (when pLDDT is available) ────────
 if is_alphafold_plddt and plddts:
     st.divider()
-    st.markdown('<div class="section-tag">Step 3 • Per-Residue Reliability</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-tag">Step 4 • Per-Residue Folding Reliability</div>', unsafe_allow_html=True)
     st.subheader("AlphaFold Folding Confidence (pLDDT) Along the Sequence")
-    st.caption("Scores ≥70 indicate rigid, well-folded helices/sheets; scores <50 highlight flexible or intrinsically disordered regions.")
+    st.caption(
+        f"**{plddt_summary['confident_pct']}%** of residues sit in confidently folded domains (pLDDT ≥ 70) and "
+        f"**{plddt_summary['flexible_pct']}%** sit in flexible/disordered regions (pLDDT < 50, often prone to proteolysis or aggregation)."
+    )
     fig = go.Figure(
         go.Scatter(
             x=list(range(1, len(plddts) + 1)),
@@ -243,14 +329,14 @@ if is_alphafold_plddt and plddts:
             fillcolor="rgba(13, 148, 136, 0.10)",
         )
     )
-    fig.add_hline(y=70, line_dash="dash", line_color="#16A34A", annotation_text="Confident (70)")
-    fig.add_hline(y=50, line_dash="dot", line_color="#EA580C", annotation_text="Flexible / Low (50)")
+    fig.add_hline(y=70, line_dash="dash", line_color="#16A34A", annotation_text="Confident Folded (70)")
+    fig.add_hline(y=50, line_dash="dot", line_color="#EA580C", annotation_text="Flexible / Disordered (50)")
     fig.update_layout(
         template="plotly_white",
         xaxis_title="Residue Position",
         yaxis_title="pLDDT Confidence (0–100)",
         yaxis=dict(range=[0, 105]),
-        height=300,
+        height=290,
         margin=dict(l=40, r=20, t=20, b=40),
     )
     st.plotly_chart(fig, width="stretch")
